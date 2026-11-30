@@ -655,7 +655,8 @@ export function createNativeCustody(
             logger?.warn(message)
         },
         info: (message) => {
-          if (message === 'vault receipt serving resumed') logger?.info?.(message)
+          if (message === 'vault receipt serving resumed')
+            logger?.info?.(message)
         },
         debug: () => logger?.debug('Native custody failure reported'),
       },

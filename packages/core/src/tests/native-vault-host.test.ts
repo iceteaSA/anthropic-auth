@@ -16,8 +16,8 @@ import { getHostClaustrumEnrollmentPaths } from '../claustrum-enrollment.ts'
 import {
   __setLogTestSink,
   getLogLevel,
-  logger,
   type LogTestRecord,
+  logger,
   setLogLevel,
 } from '../logger.ts'
 import { createNativeAccountRuntime } from '../native-account-runtime.ts'
