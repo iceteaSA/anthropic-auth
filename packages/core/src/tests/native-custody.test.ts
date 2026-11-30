@@ -741,39 +741,43 @@ describe('closed redacted error and logger boundary', () => {
     }
   })
 
-  test('warns once for failed vault authorization and once after recovery', async () => {
+  test('forwards one shared outage and recovery notice without vault details', async () => {
     const clock = vaultOutageClock(1_000)
-    const warnings: unknown[][] = []
+    const notices: unknown[][] = []
+    const logger = {
+      warn: (...args: [string, unknown?]) => notices.push(['warn', ...args]),
+      info: (...args: [string, unknown?]) => notices.push(['info', ...args]),
+      debug: () => {},
+    }
     const f = fixture({
       now: clock.now,
       setTimeout: clock.setTimeout,
       clearTimeout: clock.clearTimeout,
-      logger: { warn: (...args) => warnings.push(args), debug: () => {} },
+      logger,
     })
     const getScoped = f.client.getScoped
-    f.client.getScoped = async () => {
+    const listScoped = f.client.listScoped
+    const fail = async () => {
       throw Object.assign(new Error(`Vault detail ${enrollmentToken}`), {
         code: 'ECONNREFUSED',
       })
     }
+    f.client.getScoped = fail
+    f.client.listScoped = fail
     try {
       const first = clock.finish(f.custody.authorize(identity))
       await expect(first).rejects.toBeInstanceOf(NativeCustodyError)
       const second = clock.finish(f.custody.authorize(identity))
       await expect(second).rejects.toBeInstanceOf(NativeCustodyError)
-      expect(warnings).toEqual([
-        ['Native custody vault unreachable', { class: 'vault-unreachable' }],
-      ])
+      expect(notices).toEqual([['warn', 'serving kept vault receipt']])
 
       f.client.getScoped = getScoped
+      f.client.listScoped = listScoped
       await clock.finish(f.custody.authorize(identity))
       await clock.finish(f.custody.authorize(identity))
-      expect(warnings).toEqual([
-        ['Native custody vault unreachable', { class: 'vault-unreachable' }],
-        [
-          'Native custody vault reachable again',
-          { class: 'vault-unreachable' },
-        ],
+      expect(notices).toEqual([
+        ['warn', 'serving kept vault receipt'],
+        ['info', 'vault receipt serving resumed'],
       ])
     } finally {
       f.custody.close()

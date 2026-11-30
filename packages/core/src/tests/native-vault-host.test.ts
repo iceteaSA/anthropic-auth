@@ -13,7 +13,13 @@ import { fileURLToPath } from 'node:url'
 import * as claustrum from '@cortexkit/common-auth/claustrum'
 import * as locks from '@cortexkit/common-auth/fs'
 import { getHostClaustrumEnrollmentPaths } from '../claustrum-enrollment.ts'
-import { logger } from '../logger.ts'
+import {
+  __setLogTestSink,
+  getLogLevel,
+  logger,
+  type LogTestRecord,
+  setLogLevel,
+} from '../logger.ts'
 import { createNativeAccountRuntime } from '../native-account-runtime.ts'
 import {
   createNativeCustody,
@@ -38,6 +44,7 @@ import { StickySessionRouter } from '../sticky-routing.ts'
 import { insulaBackground } from './insula-watch-fixture.ts'
 import { initializeNativeTestAuthority } from './native-authority-fixture.ts'
 import { vaultOutageClock } from './vault-outage-clock.ts'
+import { recordedTimers, watchableVaultClient } from './vault-watch-fixture.ts'
 
 const symbol = Symbol.for('cortexkit.vault')
 const globals = globalThis as unknown as Record<symbol, unknown>
@@ -722,6 +729,32 @@ function flip(hosted: boolean) {
   else delete process.env.CORTEXKIT_VAULT_HOST
 }
 
+test('ending an accepted roster watch leaves authority refusal to the next admission', async () => {
+  const f = await fixture(vaultOutageClock(now))
+  const vault = watchableVaultClient(f.relay, gate)
+  const timers = recordedTimers((stop) => cleanup.push(stop))
+  await f.markHost()
+  const watch = f.runtime.vault.watch({ intervalMs: 2_000, ...timers })
+  cleanup.push(watch.close)
+  await watch.ready
+  const opened = await vault.nth(0)
+  opened.notify('same-view')
+  expect([...timers.intervals.values()]).toEqual([5 * 60_000])
+
+  const unhandled: unknown[] = []
+  const capture = (error: unknown) => unhandled.push(error)
+  process.on('unhandledRejection', capture)
+  cleanup.push(() => process.off('unhandledRejection', capture))
+  flip(false)
+  opened.finish({ kind: 'ended' })
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(unhandled).toEqual([])
+  expect([...timers.intervals.values()]).toEqual([2_000])
+  await expect(f.runtime.read()).rejects.toMatchObject({
+    code: 'route-unavailable',
+  })
+})
+
 for (const initiallyHosted of [false, true]) {
   test(`authority is permanently refused after ${initiallyHosted ? 'host-to-native' : 'native-to-host'} marker change and warns once`, async () => {
     flip(initiallyHosted)
@@ -896,6 +929,46 @@ function outageClient() {
     },
   }
 }
+
+test('hosted vault forwards outage and recovery notices with fixed payloads', async () => {
+  const timers = vaultOutageClock(now)
+  const f = await fixture(timers)
+  const relay = outageClient()
+  f.relay.listScoped = relay.owned.listScoped
+  f.relay.getScoped = relay.owned.getScoped
+  await f.markHost()
+  const previousLevel = getLogLevel()
+  const records: LogTestRecord[] = []
+  setLogLevel('info')
+  __setLogTestSink((record) => {
+    if (record.channel === 'claustrum') records.push(record)
+  })
+  cleanup.push(() => {
+    __setLogTestSink(null)
+    setLogLevel(previousLevel)
+  })
+
+  await f.runtime.vault.refresh()
+  await f.runtime.vault.authorize('main')
+  relay.fail()
+  const kept = await f.runtime.vault.authorize('main')
+  expect(kept.fromKeptReceipt).toBe(true)
+  const outage = {
+    level: 'warn',
+    channel: 'claustrum',
+    message: 'serving kept vault receipt',
+    payload: { class: 'vault-unreachable' },
+  }
+  expect(records).toEqual([outage])
+
+  relay.recover()
+  timers.run(2_000)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(records).toEqual([
+    outage,
+    { ...outage, level: 'info', message: 'vault receipt serving resumed' },
+  ])
+})
 
 function hostCustody(
   timers: Pick<
