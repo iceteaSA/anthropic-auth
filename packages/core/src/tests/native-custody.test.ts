@@ -741,6 +741,24 @@ describe('closed redacted error and logger boundary', () => {
     }
   })
 
+  test('native client adapter maps its custody outage code to unavailable', async () => {
+    const f = fixture()
+    const reject = () => {
+      throw new NativeCustodyError('vault-unreachable')
+    }
+    f.client.listScoped = async () => reject()
+    Object.defineProperty(f.client, 'insula', { get: reject })
+    try {
+      await refusal(f.custody.discover(), 'unavailable')
+      await expect(f.custody.insulaTransport()).rejects.toMatchObject({
+        name: 'ClaustrumConsumerError',
+        kind: 'unavailable',
+      })
+    } finally {
+      f.custody.close()
+    }
+  })
+
   test('forwards one shared outage and recovery notice without vault details', async () => {
     const clock = vaultOutageClock(1_000)
     const notices: unknown[][] = []

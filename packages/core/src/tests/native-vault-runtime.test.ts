@@ -1828,13 +1828,13 @@ test('direct vault logs one notice per outage and recovers through the idle prob
     __setLogTestSink(null)
     setLogLevel(previousLevel)
   })
-  const outage = {
+  const outage: LogTestRecord = {
     level: 'warn',
     channel: 'claustrum',
     message: 'serving kept vault receipt',
     payload: { class: 'vault-unreachable' },
   }
-  const recovery = {
+  const recovery: LogTestRecord = {
     ...outage,
     level: 'info',
     message: 'vault receipt serving resumed',

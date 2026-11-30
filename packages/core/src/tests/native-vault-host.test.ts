@@ -412,6 +412,62 @@ for (const failure of ['absent', 'throws'] as const) {
   })
 }
 
+test('a permanent hosted list refusal is not classified as a vault outage', async () => {
+  const f = await fixture()
+  f.relay.listScoped = mock(async () => {
+    throw new claustrum.ClaustrumCredentialError(
+      'grant_denied',
+      'permanent',
+      'gone',
+    )
+  })
+  const accessor = await f.markHost()
+  await expect(f.runtime.vault.refresh()).rejects.toMatchObject({
+    code: 'unavailable',
+  })
+  expect(accessor).toHaveBeenCalledTimes(1)
+  expect(f.relay.listScoped).toHaveBeenCalledTimes(1)
+  expect(f.connect).not.toHaveBeenCalled()
+})
+
+for (const hosted of [false, true]) {
+  test(`custody failure reports reach the debug log only in hosted mode (hosted=${hosted})`, async () => {
+    const f = await fixture()
+    if (hosted) {
+      await f.markHost()
+      await f.runtime.vault.refresh()
+    } else await enrolled(f)
+    const receipt = await f.runtime.vault.authorize('main')
+    const previousLevel = getLogLevel()
+    const records: LogTestRecord[] = []
+    setLogLevel('debug')
+    __setLogTestSink((record) => {
+      if (
+        record.channel === 'claustrum' &&
+        record.message === 'Native custody failure reported'
+      )
+        records.push(record)
+    })
+    cleanup.push(() => {
+      __setLogTestSink(null)
+      setLogLevel(previousLevel)
+    })
+
+    await f.runtime.vault.reportFailure(receipt, 401, 'direct')
+    const backend = hosted ? f.relay : f.native
+    expect(backend.reportAuthFailureScoped).toHaveBeenCalledTimes(1)
+    if (hosted)
+      expect(records).toEqual([
+        {
+          level: 'debug',
+          channel: 'claustrum',
+          message: 'Native custody failure reported',
+        },
+      ])
+    else expect(records).toEqual([])
+  })
+}
+
 test('host custody accepts only the real branded connection and shares its Insula transport', async () => {
   const owned = client()
   const accessor = host(owned)
@@ -953,7 +1009,7 @@ test('hosted vault forwards outage and recovery notices with fixed payloads', as
   relay.fail()
   const kept = await f.runtime.vault.authorize('main')
   expect(kept.fromKeptReceipt).toBe(true)
-  const outage = {
+  const outage: LogTestRecord = {
     level: 'warn',
     channel: 'claustrum',
     message: 'serving kept vault receipt',
