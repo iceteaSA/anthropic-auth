@@ -463,7 +463,7 @@ export function createNativeVaultRuntime(
   // to custody, because a refresh can adopt a roster a peer process listed.
   let rosterView: string | undefined
   let insulaTransportEpoch = 0
-  const newCustody = () =>
+  const newCustody = (hosted: boolean) =>
     createNativeCustody({
       host: options.host,
       readToken: options.readToken,
@@ -476,14 +476,17 @@ export function createNativeVaultRuntime(
       setTimeout: options.setTimeout,
       clearTimeout: options.clearTimeout,
       logger: {
-        warn: (message, data) =>
-          logger.warn(
-            'claustrum',
-            message,
-            data && typeof data === 'object' ? { ...data } : undefined,
-          ),
+        warn: (message) => {
+          if (message === 'serving kept vault receipt')
+            logger.warn('claustrum', message, { class: 'vault-unreachable' })
+          else if (hosted) logger.warn('claustrum', message)
+        },
+        info: (message) => {
+          if (message === 'vault receipt serving resumed')
+            logger.info('claustrum', message, { class: 'vault-unreachable' })
+        },
         debug: (message) => {
-          if (isVaultHosted()) logger.debug('claustrum', message)
+          if (hosted) logger.debug('claustrum', message)
         },
       },
       onConnectionChanged: () => {
@@ -492,8 +495,8 @@ export function createNativeVaultRuntime(
         insula = undefined
       },
     })
-  let custody = newCustody()
   let custodyHosted = isVaultHosted()
+  let custody = newCustody(custodyHosted)
   function closeCustody() {
     // Closing the custody also stops its roster watch.
     closeRosterWatch()
@@ -868,7 +871,7 @@ export function createNativeVaultRuntime(
     if (hosted !== custodyHosted || custody.closed) {
       closeCustody()
       custodyHosted = hosted
-      if (mode === 'claustrum') custody = newCustody()
+      if (mode === 'claustrum') custody = newCustody(hosted)
     }
     return mode === 'claustrum'
   }

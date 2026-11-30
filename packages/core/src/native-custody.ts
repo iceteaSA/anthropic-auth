@@ -169,6 +169,7 @@ export type NativeCustodyReporterSource =
 
 export interface NativeCustodyLogger {
   warn: (message: string, data?: unknown) => void
+  info?: (message: string) => void
   debug: (message: string, data?: unknown) => void
 }
 
@@ -365,7 +366,6 @@ export function createNativeCustody(
   let closed = false
   let authorityChanged = false
   let revoked = false
-  let vaultFailureWarned = false
   let client: NativeCustodyClient | undefined
   let connecting: Promise<NativeCustodyClient> | undefined
   const onClose = new Set<() => void>()
@@ -651,8 +651,12 @@ export function createNativeCustody(
         warn: (message) => {
           if (message === 'skipped malformed vault record')
             logger?.warn('Native custody inventory record skipped')
+          else if (message === 'serving kept vault receipt')
+            logger?.warn(message)
         },
-        info: () => {},
+        info: (message) => {
+          if (message === 'vault receipt serving resumed') logger?.info?.(message)
+        },
         debug: () => logger?.debug('Native custody failure reported'),
       },
     })
@@ -670,14 +674,6 @@ export function createNativeCustody(
     return primitive
   }
   if (!hosted) primitive = makePrimitive()
-
-  function vaultRecovered() {
-    if (!vaultFailureWarned) return
-    vaultFailureWarned = false
-    logger?.warn('Native custody vault reachable again', {
-      class: 'vault-unreachable',
-    })
-  }
 
   async function run<T>(
     operation: () => Promise<T>,
@@ -709,15 +705,8 @@ export function createNativeCustody(
         (hosted &&
           error instanceof ClaustrumCredentialError &&
           classifyVaultFailure(error) === 'unreachable')
-      ) {
-        if (!vaultFailureWarned) {
-          vaultFailureWarned = true
-          logger?.warn('Native custody vault unreachable', {
-            class: 'vault-unreachable',
-          })
-        }
+      )
         throw new NativeCustodyError('vault-unreachable')
-      }
       // Copy no vault error details into public errors. Map only common-auth's
       // closed error kind; discard code, message, cause and data.
       throw new NativeCustodyError(
@@ -757,7 +746,6 @@ export function createNativeCustody(
         const owner = currentPrimitive()
         const inventory = await owner.discover(signal)
         check(signal)
-        vaultRecovered()
         return inventory
       }, signal),
     authorize: (identity, signal) =>
@@ -787,7 +775,6 @@ export function createNativeCustody(
           signal,
         )
         check(signal)
-        if (!receipt.fromKeptReceipt) vaultRecovered()
         receipts.set(receipt, generation)
         // Fixed OAuth input narrows common-auth's two-credential-type declaration.
         // Return the original object, preserving its non-enumerable accessToken.
