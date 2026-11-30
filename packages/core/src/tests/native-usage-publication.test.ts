@@ -254,7 +254,7 @@ test('every publication rejection is absorbed with one fixed closed diagnostic',
     'warn',
     'warn',
     'warn',
-    'warn',
+    'error',
   ])
   for (const record of records) {
     expect(record.message).toBe('Account usage publication unavailable')
