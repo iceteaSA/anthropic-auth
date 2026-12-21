@@ -1046,6 +1046,10 @@ export async function buildAnthropicRequest(
   const isHaiku55 = isClaudeHaiku55Model(modelId)
   const isOpus5 = isClaudeOpus5Model(modelId)
   const isOpus55 = isClaudeOpus55Model(modelId)
+  const resolvedId = resolveClaudeModelCapabilities(modelId)?.id
+  // Opus 5.6 and Sonnet 5.6 have adaptive thinking only, as Opus 5.5.
+  const isClaude56 =
+    resolvedId === 'claude-opus-5-6' || resolvedId === 'claude-sonnet-5-6'
   // Request summaries so the host can display adaptive reasoning.
   // Pi's typed options cannot express the disabled-thinking setting;
   // OpenCode handles it by transforming the raw request body. Separate model
@@ -1058,7 +1062,7 @@ export async function buildAnthropicRequest(
     body.thinking = { ...CLAUDE_SONNET_5_5_ADAPTIVE_THINKING }
   } else if (isSonnet5) {
     body.thinking = { ...CLAUDE_SONNET_5_ADAPTIVE_THINKING }
-  } else if (isOpus55) {
+  } else if (isOpus55 || isClaude56) {
     body.thinking = { ...CLAUDE_OPUS_5_5_ADAPTIVE_THINKING }
   } else if (isOpus5) {
     body.thinking = { ...CLAUDE_OPUS_5_ADAPTIVE_THINKING }
@@ -1076,7 +1080,8 @@ export async function buildAnthropicRequest(
       isSonnet55 ||
       isHaiku55 ||
       isOpus5 ||
-      isOpus55
+      isOpus55 ||
+      isClaude56
     ) {
       body.output_config = { effort: options.reasoning }
     } else {

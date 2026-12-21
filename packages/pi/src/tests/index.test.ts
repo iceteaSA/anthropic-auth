@@ -405,7 +405,7 @@ describe('cortexKitPiAnthropicAuth provider registration', () => {
     await cortexKitPiAnthropicAuth(pi)
     const bytes = JSON.stringify(providers.get('anthropic')?.models)
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-      '369d211ad5a4a3b090ed8e63b78fcff438be993e7c5fff2d7e6e370d2dc07a55',
+      'aead8102e9e4cf510e582d174d5e7849c4471c0fe49cc4213e9052f6bc63cbaa',
     )
   })
 

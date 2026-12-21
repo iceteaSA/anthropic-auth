@@ -307,6 +307,31 @@ export default async function cortexKitPiAnthropicAuth(
         contextWindow: 1_000_000,
         maxTokens: 128_000,
       },
+      ...(['claude-opus-5-6', 'claude-sonnet-5-6'] as const).map((id) => {
+        const catalogue = getClaudeModelCatalogue(id)
+        const pricing = catalogue.pricing
+        return {
+          id,
+          name: resolveClaudeModelCapabilities(id)?.name ?? id,
+          reasoning: true,
+          // Adaptive thinking only, as on Opus 5.5.
+          thinkingLevelMap: {
+            off: null,
+            minimal: null,
+            xhigh: 'xhigh',
+            max: 'max',
+          },
+          input: textImageInput(),
+          cost: {
+            input: pricing.input,
+            output: pricing.output,
+            cacheRead: pricing.cacheRead,
+            cacheWrite: pricing.cacheWrite5m,
+          },
+          contextWindow: catalogue.contextWindow,
+          maxTokens: catalogue.maxOutputTokens,
+        }
+      }),
       {
         id: 'claude-opus-5',
         name: 'Claude Opus 5',
