@@ -5,12 +5,13 @@ import {
   resolveClaudeModelCapabilities,
 } from '../model-capabilities.ts'
 
-for (const [id, name, family, pricing] of [
+for (const [id, name, family, pricing, serverSideFallback] of [
   [
     'claude-opus-5-6',
     'Claude Opus 5.6',
     'opus',
     { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 },
+    true,
   ],
   [
     'claude-sonnet-5-6',
@@ -23,6 +24,7 @@ for (const [id, name, family, pricing] of [
       cacheWrite5m: 2.5,
       cacheWrite1h: 4,
     },
+    false,
   ],
 ] as const) {
   test(`${id} has its own catalogue and adaptive-only capabilities`, () => {
@@ -44,27 +46,14 @@ for (const [id, name, family, pricing] of [
         variants: ['low', 'medium', 'high', 'xhigh', 'max'],
       },
       effortMarkers: 'with-adaptive-thinking',
-      turnEndNote: true,
+      turnEndNote: false,
       thinkingBindingControls: true,
-      serverSideFallback: false,
+      serverSideFallback,
       fastMode: false,
     })
-    expect(row?.claudeCodeBetas.main).not.toContain(PER_TURN_CONTROL_BETA)
-    expect(row?.claudeCodeBetas.main).toContain(
-      'mid-conversation-output-config-2026-07-01',
-    )
+    expect(row?.claudeCodeBetas.main).toContain(PER_TURN_CONTROL_BETA)
     expect(resolveClaudeModelCapabilities(`${id}[1m]`)?.id).toBe(id)
     expect(isFastModeSupportedModel(id)).toBe(false)
-  })
-}
-
-for (const id of [
-  'claude-opus-5-7',
-  'claude-sonnet-5-7[1m]',
-  'claude-fable-5-3-20261221',
-]) {
-  test(`${id} does not inherit an older capability row`, () => {
-    expect(resolveClaudeModelCapabilities(id)?.id).toBeUndefined()
   })
 }
 

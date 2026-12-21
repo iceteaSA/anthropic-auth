@@ -52,11 +52,13 @@ export function mergeAnthropicBetas(
  * so ids outside the table (Opus 4.8) keep fast mode.
  */
 export function isFastModeSupportedModel(model: unknown) {
+  if (typeof model !== 'string') return false
+  // A model with its own row decides by that row, so claude-opus-5-6 does
+  // not get fast mode from the claude-opus-5 prefix.
+  const row = resolveClaudeModelCapabilities(model)
+  if (row) return row.fastMode === true
   return (
-    typeof model === 'string' &&
-    (model.startsWith('claude-opus-4-8') ||
-      model.startsWith('claude-opus-5') ||
-      resolveClaudeModelCapabilities(model)?.fastMode === true)
+    model.startsWith('claude-opus-4-8') || model.startsWith('claude-opus-5')
   )
 }
 

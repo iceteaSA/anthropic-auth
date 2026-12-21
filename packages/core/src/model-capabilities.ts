@@ -494,6 +494,36 @@ export const CLAUDE_MODEL_CAPABILITIES: readonly ClaudeModelCapabilities[] = [
     fastMode: true,
   },
   {
+    id: 'claude-opus-5-6',
+    name: 'Claude Opus 5.6',
+    family: 'opus',
+    idSuffixes: 'any',
+    catalogue: {
+      releaseDate: '2026-12-21',
+      ...MODELS_API_1M_LIMITS,
+      pricing: {
+        input: 4,
+        output: 20,
+        cacheRead: 0.2,
+        cacheWrite5m: 5,
+        cacheWrite1h: 8,
+      },
+    },
+    // Real requests accepted the per-turn control and server-side fallback
+    // betas with `fallbacks: "default"`. An edited earlier turn with kept
+    // thinking returns 200 with the thinking dropped, unless `block_binding`
+    // asks for `error`. The turn-end note is off until a request shows it.
+    thinkingModes: ['adaptive'],
+    rejectsForcedToolChoice: true,
+    efforts: { variants: ALL_ADAPTIVE_EFFORTS, default: 'medium' },
+    effortMarkers: 'with-adaptive-thinking',
+    turnEndNote: false,
+    thinkingBindingControls: true,
+    claudeCodeBetas: claudeCodeBetaLists({ perTurnControl: true }),
+    serverSideFallback: true,
+    fastMode: false,
+  },
+  {
     id: 'claude-sonnet-5',
     name: 'Claude Sonnet 5',
     family: 'sonnet',
@@ -532,6 +562,34 @@ export const CLAUDE_MODEL_CAPABILITIES: readonly ClaudeModelCapabilities[] = [
     efforts: { variants: ALL_ADAPTIVE_EFFORTS, default: 'high' },
     effortMarkers: 'with-adaptive-thinking',
     turnEndNote: true,
+    thinkingBindingControls: true,
+    claudeCodeBetas: claudeCodeBetaLists({ perTurnControl: true }),
+    serverSideFallback: false,
+    fastMode: false,
+  },
+  {
+    id: 'claude-sonnet-5-6',
+    name: 'Claude Sonnet 5.6',
+    family: 'sonnet',
+    idSuffixes: 'any',
+    catalogue: {
+      releaseDate: '2026-12-21',
+      ...MODELS_API_1M_LIMITS,
+      pricing: {
+        input: 2,
+        output: 10,
+        cacheRead: 0.1,
+        cacheWrite5m: 2.5,
+        cacheWrite1h: 4,
+      },
+    },
+    // From the model documentation only; no request has measured this row.
+    // Server-side fallback stays off as on Sonnet 5.5.
+    thinkingModes: ['adaptive'],
+    rejectsForcedToolChoice: true,
+    efforts: { variants: ALL_ADAPTIVE_EFFORTS, default: 'medium' },
+    effortMarkers: 'with-adaptive-thinking',
+    turnEndNote: false,
     thinkingBindingControls: true,
     claudeCodeBetas: claudeCodeBetaLists({ perTurnControl: true }),
     serverSideFallback: false,
