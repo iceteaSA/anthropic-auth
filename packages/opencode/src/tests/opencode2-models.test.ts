@@ -114,7 +114,7 @@ test('registers Claude 5.6 limits, prices and effort variants in OpenCode 2', as
       limit: { context: 1_000_000, output: 128_000 },
       time: { released: Date.parse('2026-12-21') },
     })
-    expect(model?.variants.map((variant) => variant.id)).toEqual([
+    expect(model?.variants.map((variant) => String(variant.id))).toEqual([
       'low',
       'medium',
       'high',
@@ -142,7 +142,7 @@ test('OC2 serializes the standalone Anthropic catalogue and variants byte for by
         .update('\n')
         .update(variants)
         .digest('hex'),
-    ).toBe('e1e4297af97072b8fc13cb5fb8ee01f70a477b0f51d89de87654f8766d55b468')
+    ).toBe('116afde44b7eff54cec66d9d21f38eace96616caeb2e48eaec44a494f2e6baab')
   } finally {
     if (marker !== undefined) process.env.CORTEXKIT_MODEL_FACTS = marker
   }

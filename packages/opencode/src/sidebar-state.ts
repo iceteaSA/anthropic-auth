@@ -876,7 +876,12 @@ export function resolveActiveAccount(state: SidebarState): {
  */
 export function formatFallbackModelLabel(modelId: string | undefined): string {
   const row = resolveClaudeModelCapabilities(modelId)
-  if (row?.id === 'claude-fable-5-2' || row?.id === 'claude-mythos-5-2')
+  if (
+    row?.id === 'claude-fable-5-2' ||
+    row?.id === 'claude-mythos-5-2' ||
+    row?.id === 'claude-opus-5-6' ||
+    row?.id === 'claude-sonnet-5-6'
+  )
     return row.name.replace(/^Claude /, '')
   if (
     modelId === 'claude-mythos-5-1' ||

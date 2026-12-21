@@ -1256,6 +1256,17 @@ function normalizeSonnet5FamilyRequest(parsed: Record<string, unknown>): {
   replacedExisting: boolean
   display: 'summarized' | 'disabled' | 'between_tools'
 } | null {
+  if (
+    resolveClaudeModelCapabilities(parsed.model)?.id === 'claude-sonnet-5-6'
+  ) {
+    // Sonnet 5.6 has adaptive thinking only and, by its documentation,
+    // rejects forced tool choice and sampling parameters.
+    removeUnsupportedForcedToolChoice(parsed)
+    removeSamplingParameters(parsed)
+    const hadThinking = Object.hasOwn(parsed, 'thinking')
+    parsed.thinking = { ...CLAUDE_SONNET_5_5_ADAPTIVE_THINKING }
+    return { replacedExisting: hadThinking, display: 'summarized' }
+  }
   if (isClaudeSonnet55Model(parsed.model)) {
     removeUnsupportedForcedToolChoice(parsed)
     const hadThinking = Object.hasOwn(parsed, 'thinking')
@@ -1305,8 +1316,13 @@ function normalizeSonnet5FamilyRequest(parsed: Record<string, unknown>): {
 function normalizeOpus5Request(
   parsed: Record<string, unknown>,
 ): { replacedExisting: boolean; display: 'summarized' | 'disabled' } | null {
-  if (isClaudeOpus55Model(parsed.model)) {
-    // Opus 5.5 rejects forced tool choice, including OpenCode's
+  if (
+    isClaudeOpus55Model(parsed.model) ||
+    resolveClaudeModelCapabilities(parsed.model)?.id === 'claude-opus-5-6'
+  ) {
+    // Opus 5.6 also rejects sampling parameters, by its documentation.
+    if (!isClaudeOpus55Model(parsed.model)) removeSamplingParameters(parsed)
+    // Opus 5.5 and 5.6 reject forced tool choice, including OpenCode's
     // `required` setting for its StructuredOutput tool.
     removeUnsupportedForcedToolChoice(parsed)
     // Opus 5.5 has adaptive thinking ALWAYS ON: setting `type: "disabled"` or manual
@@ -1330,6 +1346,12 @@ function normalizeOpus5Request(
   }
   parsed.thinking = { ...CLAUDE_OPUS_5_ADAPTIVE_THINKING }
   return { replacedExisting: hadThinking, display: 'summarized' }
+}
+
+function removeSamplingParameters(parsed: Record<string, unknown>) {
+  delete parsed.temperature
+  delete parsed.top_p
+  delete parsed.top_k
 }
 
 /** Haiku 5.5 accepts forced tool choice, but not manual thinking or sampling overrides. */

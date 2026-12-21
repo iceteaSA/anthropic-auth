@@ -106,6 +106,7 @@ import {
   getCacheKeepRegistryDirectories,
   getCacheKeepWindow,
   getClaudeCodeIdentityForVerifiedAccount,
+  getClaudeModelCapabilities,
   getClaudeModelCatalogue,
   getClaustrumMode,
   getHostClaustrumEnrollmentPaths,
@@ -1133,8 +1134,55 @@ function addNativeClaudeModels<
             variants: createNativeAdaptiveEffortVariants(),
           },
         }),
+    ...Object.fromEntries(
+      CLAUDE_CATALOGUE_ROW_MODEL_IDS.filter((id) => !models[id]).flatMap(
+        (id) => {
+          const row = getClaudeModelCapabilities(id)
+          const catalogue = row.catalogue
+          if (!catalogue) return []
+          return [
+            [
+              id,
+              {
+                ...base,
+                id,
+                name: row.name,
+                api: base.api ? { ...base.api, id } : undefined,
+                cost: {
+                  input: catalogue.pricing.input,
+                  output: catalogue.pricing.output,
+                  cache: {
+                    read: catalogue.pricing.cacheRead,
+                    write: catalogue.pricing.cacheWrite5m,
+                  },
+                },
+                limit: {
+                  ...(base.limit ?? {}),
+                  context: catalogue.contextWindow,
+                  output: catalogue.maxOutputTokens,
+                },
+                capabilities: {
+                  ...(base.capabilities ?? {}),
+                  reasoning: true,
+                  attachment: true,
+                  toolcall: true,
+                },
+                release_date: catalogue.releaseDate,
+                variants: createNativeAdaptiveEffortVariants(),
+              },
+            ],
+          ]
+        },
+      ),
+    ),
   } as T
 }
+
+/** Models that OpenCode 1 gets from their capability row catalogue. */
+const CLAUDE_CATALOGUE_ROW_MODEL_IDS = [
+  'claude-sonnet-5-6',
+  'claude-opus-5-6',
+] as const
 
 const CLAUDE_NATIVE_ADAPTIVE_EFFORTS = [
   'low',
