@@ -69,6 +69,25 @@ const TEST_MODEL_ID = 'claude-sonnet-4-20250514'
 describe('Pi request output limits', () => {
   const context: Context = { messages: [userMsg('Write the whole file.')] }
 
+  test.each(['claude-opus-5-6', 'claude-sonnet-5-6'])(
+    '%s uses adaptive thinking with effort, the catalogue cap and no fast speed',
+    async (model) => {
+      const { body } = await buildAnthropicRequest(
+        model,
+        context,
+        { reasoning: 'max' },
+        defaultCache,
+        true,
+        undefined,
+        { modelLimits: { maxTokens: 32_000 } },
+      )
+      expect(body.thinking).toEqual({ type: 'adaptive', display: 'summarized' })
+      expect(body.output_config).toEqual({ effort: 'max' })
+      expect(body.speed).toBeUndefined()
+      expect(body.max_tokens).toBe(128_000)
+    },
+  )
+
   test('defaults Opus 5.5 to the catalogue output limit over Pi metadata', async () => {
     const { body } = await buildAnthropicRequest(
       'claude-opus-5-5',

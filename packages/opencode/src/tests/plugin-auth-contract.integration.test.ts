@@ -829,6 +829,51 @@ describe('provider.models', () => {
     })
   })
 
+  test('registers Claude 5.6 limits, API prices and effort variants in OpenCode 1', async () => {
+    const plugin = await getPlugin()
+    const models = {
+      'claude-opus-4-8': {
+        id: 'claude-opus-4-8',
+        api: {
+          id: 'claude-opus-4-8',
+          type: 'aisdk',
+          package: '@ai-sdk/anthropic',
+        },
+      },
+    }
+    const result = await plugin.provider?.models?.(
+      { models } as never,
+      { auth: { type: 'api' } } as never,
+    )
+    for (const [id, name, cost] of [
+      [
+        'claude-opus-5-6',
+        'Claude Opus 5.6',
+        { input: 4, output: 20, cache: { read: 0.2, write: 5 } },
+      ],
+      [
+        'claude-sonnet-5-6',
+        'Claude Sonnet 5.6',
+        { input: 2, output: 10, cache: { read: 0.1, write: 2.5 } },
+      ],
+    ] as const) {
+      expect(result?.[id]).toMatchObject({
+        name,
+        api: { id },
+        cost,
+        limit: { context: 1_000_000, output: 128_000 },
+        release_date: '2026-12-21',
+      })
+      expect(Object.keys(result?.[id]?.variants ?? {})).toEqual([
+        'low',
+        'medium',
+        'high',
+        'xhigh',
+        'max',
+      ])
+    }
+  })
+
   test('keeps Anthropic API-key model costs unchanged and prices Fable 5/5.1', async () => {
     const plugin = await getPlugin()
     const models = {

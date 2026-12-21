@@ -680,6 +680,43 @@ describe('cortexKitPiAnthropicAuth provider registration', () => {
     })
   })
 
+  test('registers Claude 5.6 model limits, prices and thinking levels in Pi', async () => {
+    const { pi, providers } = mockPi()
+    await cortexKitPiAnthropicAuth(pi)
+
+    for (const [id, name, cost] of [
+      [
+        'claude-opus-5-6',
+        'Claude Opus 5.6',
+        { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+      ],
+      [
+        'claude-sonnet-5-6',
+        'Claude Sonnet 5.6',
+        { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+      ],
+    ] as const) {
+      const model = providers
+        .get('anthropic')
+        ?.models?.find((entry) => entry.id === id)
+      expect(model).toMatchObject({
+        id,
+        name,
+        reasoning: true,
+        input: ['text', 'image'],
+        cost,
+        contextWindow: 1_000_000,
+        maxTokens: 128_000,
+        thinkingLevelMap: {
+          off: null,
+          minimal: null,
+          xhigh: 'xhigh',
+          max: 'max',
+        },
+      })
+    }
+  })
+
   test('exposes Claude Sonnet 5.5 with native limits and prices', async () => {
     const { pi, providers } = mockPi()
     await cortexKitPiAnthropicAuth(pi)

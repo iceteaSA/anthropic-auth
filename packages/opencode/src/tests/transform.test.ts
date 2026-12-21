@@ -1008,6 +1008,66 @@ describe('setOAuthHeaders', () => {
     )
   })
 
+  test.each([
+    ['claude-opus-5-6', 'disabled', { type: 'any' }],
+    ['claude-sonnet-5-6', 'between_tools', { type: 'tool', name: 'lookup' }],
+  ])(
+    '%s replaces %s thinking and strips forced tool choice',
+    async (model, type, toolChoice) => {
+      const body = JSON.parse(
+        await rewriteRequestBody(
+          JSON.stringify({
+            model,
+            thinking: { type },
+            tool_choice: toolChoice,
+            temperature: 1,
+            top_p: 0.9,
+            top_k: 20,
+            messages: [
+              { role: 'user', content: 'hello' },
+              {
+                role: 'assistant',
+                content: [
+                  { type: 'thinking', thinking: '', signature: 'signature' },
+                  { type: 'text', text: 'answer' },
+                ],
+              },
+              { role: 'user', content: 'continue' },
+            ],
+          }),
+          { thinkingPrefixMismatchBehavior: 'drop_block' },
+        ),
+      )
+      expect(body.thinking).toEqual({
+        type: 'adaptive',
+        display: 'summarized',
+        block_binding: { prefix_mismatch_behavior: 'drop_block' },
+      })
+      expect(body.tool_choice).toBeUndefined()
+      expect(body.temperature).toBeUndefined()
+      expect(body.top_p).toBeUndefined()
+      expect(body.top_k).toBeUndefined()
+      const headers = new Headers()
+      setOAuthHeaders(headers, 'token', { body })
+      expect(headers.get('anthropic-beta')).toContain(
+        THINKING_BINDING_CONTROLS_BETA,
+      )
+    },
+  )
+
+  test('fast mode enabled does not add fast speed to Claude Opus 5.6', async () => {
+    const body = JSON.parse(
+      await rewriteRequestBody(
+        JSON.stringify({
+          model: 'claude-opus-5-6',
+          messages: [{ role: 'user', content: 'hello' }],
+        }),
+        { fastModeEnabled: true },
+      ),
+    )
+    expect(body.speed).toBeUndefined()
+  })
+
   test('binds adaptive Sonnet 5.5 and Opus 5.5 thinking only on replay, never on between_tools', async () => {
     const signedHistory = [
       { role: 'user', content: 'hello' },

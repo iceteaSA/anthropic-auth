@@ -93,6 +93,37 @@ function transformModels(
   } as never)
 }
 
+test('registers Claude 5.6 limits, prices and effort variants in OpenCode 2', async () => {
+  const { models } = await providerCatalogue({ anthropic: [] })
+  for (const [id, name, cost] of [
+    [
+      'claude-opus-5-6',
+      'Claude Opus 5.6',
+      { input: 4, output: 20, cache: { read: 0.2, write: 5 } },
+    ],
+    [
+      'claude-sonnet-5-6',
+      'Claude Sonnet 5.6',
+      { input: 2, output: 10, cache: { read: 0.1, write: 2.5 } },
+    ],
+  ] as const) {
+    const model = models.get('anthropic')?.get(id)
+    expect(model).toMatchObject({
+      name,
+      cost: [cost],
+      limit: { context: 1_000_000, output: 128_000 },
+      time: { released: Date.parse('2026-12-21') },
+    })
+    expect(model?.variants.map((variant) => variant.id)).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    ])
+  }
+})
+
 test('OC2 serializes the standalone Anthropic catalogue and variants byte for byte', async () => {
   const marker = process.env.CORTEXKIT_MODEL_FACTS
   delete process.env.CORTEXKIT_MODEL_FACTS

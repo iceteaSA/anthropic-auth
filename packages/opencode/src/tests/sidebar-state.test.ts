@@ -389,6 +389,11 @@ describe('getFableRecoverySummary', () => {
 })
 
 describe('formatFallbackModelLabel', () => {
+  test('formats Claude 5.6 models with their own sidebar labels', () => {
+    expect(formatFallbackModelLabel('claude-opus-5-6')).toBe('Opus 5.6')
+    expect(formatFallbackModelLabel('claude-sonnet-5-6[1m]')).toBe('Sonnet 5.6')
+  })
+
   test('formats Mythos 5.2 with its own sidebar label', () => {
     for (const id of ['claude-mythos-5-2', 'claude-mythos-5-2-20261109[1m]']) {
       expect(formatFallbackModelLabel(id)).toBe('Mythos 5.2')
